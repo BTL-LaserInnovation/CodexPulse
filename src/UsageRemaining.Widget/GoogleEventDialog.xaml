@@ -22,6 +22,7 @@
                 <ControlTemplate.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="FieldBorder" Property="BorderBrush" Value="{StaticResource MintBrush}" /></Trigger></ControlTemplate.Triggers>
             </ControlTemplate></Setter.Value></Setter>
         </Style>
+        <services:IsSundayOrHolidayConverter x:Key="IsSundayOrHoliday" />
         <Style x:Key="DateCalendarDay" TargetType="primitives:CalendarDayButton">
             <Setter Property="FontFamily" Value="Segoe UI, Malgun Gothic" />
             <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
@@ -29,13 +30,31 @@
             <Setter Property="Margin" Value="2" /><Setter Property="FocusVisualStyle" Value="{StaticResource CalendarFocusOutline}" />
             <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="primitives:CalendarDayButton">
                 <Border x:Name="DaySurface" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="7">
-                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Grid>
+                        <TextBlock x:Name="DayNumber" Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
+                                   Foreground="{TemplateBinding Foreground}" FontSize="{TemplateBinding FontSize}" FontWeight="{TemplateBinding FontWeight}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Border x:Name="TodayMark" Width="7" Height="2" Margin="0,0,0,2" CornerRadius="1" Background="{StaticResource VioletBrush}"
+                                VerticalAlignment="Bottom" HorizontalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed" />
+                    </Grid>
                 </Border>
                 <ControlTemplate.Triggers>
-                    <Trigger Property="IsInactive" Value="True"><Setter Property="Foreground" Value="#7D89AD" /></Trigger>
-                    <Trigger Property="IsToday" Value="True"><Setter TargetName="DaySurface" Property="BorderBrush" Value="{StaticResource VioletBrush}" /><Setter Property="Foreground" Value="{StaticResource VioletBrush}" /></Trigger>
-                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="DaySurface" Property="Background" Value="#35436E" /></Trigger>
-                    <Trigger Property="IsSelected" Value="True"><Setter TargetName="DaySurface" Property="Background" Value="{StaticResource MintBrush}" /><Setter Property="Foreground" Value="#152B39" /><Setter Property="FontWeight" Value="SemiBold" /></Trigger>
+                    <Trigger Property="IsInactive" Value="True">
+                        <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+                        <Setter TargetName="DayNumber" Property="Opacity" Value="0.8" />
+                    </Trigger>
+                    <DataTrigger Value="True">
+                        <DataTrigger.Binding>
+                            <MultiBinding Converter="{StaticResource IsSundayOrHoliday}">
+                                <Binding Path="DataContext" RelativeSource="{RelativeSource Self}" />
+                                <Binding Path="Tag" RelativeSource="{RelativeSource AncestorType=Calendar}" />
+                            </MultiBinding>
+                        </DataTrigger.Binding>
+                        <Setter Property="Foreground" Value="{StaticResource CoralBrush}" />
+                    </DataTrigger>
+                    <Trigger Property="IsToday" Value="True"><Setter TargetName="TodayMark" Property="Visibility" Value="Visible" /></Trigger>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="DaySurface" Property="Background" Value="#28334F" /></Trigger>
+                    <Trigger Property="IsSelected" Value="True"><Setter TargetName="DaySurface" Property="Background" Value="#29344C" /><Setter TargetName="DaySurface" Property="BorderBrush" Value="{StaticResource MintBrush}" /><Setter Property="FontWeight" Value="SemiBold" /></Trigger>
                     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="DaySurface" Property="BorderBrush" Value="{StaticResource TextBrush}" /></Trigger>
                     <Trigger Property="IsBlackedOut" Value="True"><Setter Property="Opacity" Value="0.3" /></Trigger>
                     <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.35" /></Trigger>

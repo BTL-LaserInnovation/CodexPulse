@@ -21,6 +21,7 @@ internal static partial class GoogleCalendarChecks
     {
         Mapping(check);
         HolidayMapping(check);
+        await PopupHolidayLookup(check);
         await ConfigurationRecheck(check);
         await SynchronizationAndWrites(check);
         await CancellationIsAtomic(check);

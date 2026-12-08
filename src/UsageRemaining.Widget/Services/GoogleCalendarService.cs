@@ -211,6 +211,33 @@ public sealed partial class GoogleCalendarService : IGoogleCalendarService
         finally { _gate.Release(); }
     }
 
+    public async Task<IReadOnlySet<DateOnly>> GetPublicHolidayDatesAsync(DateOnly firstDate, DateOnly lastDate, CancellationToken cancellationToken = default)
+    {
+        if (lastDate < firstDate) throw new ArgumentOutOfRangeException(nameof(lastDate));
+        // All-day entries use their source calendar's time zone. Enclose both boundary dates in every UTC offset.
+        DateTimeOffset start = firstDate == DateOnly.MinValue ? DateTimeOffset.MinValue
+            : firstDate.AddDays(-1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        DateTimeOffset end = lastDate.DayNumber >= DateOnly.MaxValue.DayNumber - 1 ? DateTimeOffset.MaxValue
+            : lastDate.AddDays(2).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        using var linked = CreateCancellation(cancellationToken);
+        await _gate.WaitAsync(linked.Token).ConfigureAwait(false);
+        try
+        {
+            RequireConnection();
+            var days = new HashSet<DateOnly>();
+            foreach (var calendar in _state.Calendars.Where(c => _state.SelectedCalendarIds.Contains(c.Id) && GoogleHolidayCalendar.IsHolidayCalendar(c)))
+            {
+                // Browsing the editor must leave the main calendar's range and incremental sync token intact.
+                if (!_cache.TryGetValue(calendar.Id, out var snapshot) || snapshot.Start > start || snapshot.End < end)
+                    snapshot = await ReadCalendarAsync(calendar, start, end, null, linked.Token).ConfigureAwait(false);
+                days.UnionWith(GoogleHolidayCalendar.DatesInRange(snapshot.Events.Values, firstDate, lastDate));
+            }
+            linked.Token.ThrowIfCancellationRequested();
+            return days;
+        }
+        finally { _gate.Release(); }
+    }
+
     public async Task SelectCalendarsAsync(IEnumerable<string> calendarIds, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(calendarIds);

@@ -36,6 +36,17 @@ public static class GoogleHolidayCalendar
         return value.CalendarId[..^HolidaySuffix.Length].EndsWith(".official", StringComparison.OrdinalIgnoreCase);
     }
 
+    public static IEnumerable<DateOnly> DatesInRange(IEnumerable<GoogleCalendarEvent> events, DateOnly firstDate, DateOnly lastDate)
+    {
+        foreach (var value in events)
+        {
+            if (!IsPublicHoliday(value) || CalendarEventPresentation.Dates(value) is not { } dates) continue;
+            var first = Math.Max(firstDate.DayNumber, dates.Start.DayNumber);
+            var last = Math.Min(lastDate.DayNumber, dates.EndExclusive.DayNumber - 1);
+            for (var day = first; day <= last; day++) yield return DateOnly.FromDayNumber(day);
+        }
+    }
+
     private static string DescriptionCategory(string description)
     {
         // Calendar descriptions may contain HTML paragraphs or line breaks as well as plain text.

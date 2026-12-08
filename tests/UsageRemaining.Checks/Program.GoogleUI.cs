@@ -74,6 +74,7 @@ internal static partial class Program
                 await GoogleOpaqueDialogChecks(window, google);
                 await GoogleEditorChecks(window, google.State.Calendars);
                 await GoogleDatePickerChecks(window, google.State.Calendars);
+                await GoogleDatePopupInteractionChecks(window, google.State.Calendars);
                 await GoogleTimePickerChecks(window, google.State.Calendars);
                 google.SelectionFailure = new IOException("Fixture calendar selection failure");
                 var account = new GoogleAccountDialog(google, _ => throw new InvalidOperationException("Fixture must not open a browser")) { Owner = window };
@@ -340,6 +341,12 @@ internal static partial class Program
         {
             RefreshRequests.Add((start, end));
             return RefreshBehavior?.Invoke(start, end, cancellationToken) ?? Task.CompletedTask;
+        }
+        public Task<IReadOnlySet<DateOnly>> GetPublicHolidayDatesAsync(DateOnly firstDate, DateOnly lastDate, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var selected = State.Events.Where(value => State.SelectedCalendarIds.Contains(value.CalendarId));
+            return Task.FromResult<IReadOnlySet<DateOnly>>(GoogleHolidayCalendar.DatesInRange(selected, firstDate, lastDate).ToHashSet());
         }
         public Task<GoogleCalendarEvent> SaveAsync(GoogleCalendarEvent value, CancellationToken cancellationToken = default)
         {

@@ -9,6 +9,7 @@ public interface IGoogleCalendarService : IDisposable
     Task InitializeAsync(CancellationToken cancellationToken = default);
     Task ConnectAsync(Action<Uri> openBrowser, CancellationToken cancellationToken = default);
     Task RefreshAsync(DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken = default);
+    Task<IReadOnlySet<DateOnly>> GetPublicHolidayDatesAsync(DateOnly firstDate, DateOnly lastDate, CancellationToken cancellationToken = default);
     Task<GoogleCalendarEvent> SaveAsync(GoogleCalendarEvent value, CancellationToken cancellationToken = default);
     Task DeleteAsync(GoogleCalendarEvent value, CancellationToken cancellationToken = default);
     Task<GoogleCalendarEvent> GetEventAsync(string calendarId, string eventId, CancellationToken cancellationToken = default);

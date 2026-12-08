@@ -316,7 +316,7 @@ public partial class MainWindow
         Func<CancellationToken, Task<GoogleCalendarEvent>>? loadSeries = value?.RecurringEventId is { } series
             ? token => googleCalendar.GetEventAsync(value.CalendarId, series, token) : null;
         var dialog = new GoogleEventDialog(googleCalendar.State.Calendars, value,
-            DateOnly.FromDateTime(selectedDate), Apply, loadSeries) { Owner = this, Topmost = Topmost };
+            DateOnly.FromDateTime(selectedDate), Apply, loadSeries, googleCalendar.GetPublicHolidayDatesAsync) { Owner = this, Topmost = Topmost };
         googleDialog = dialog;
         BackgroundOpacity.SetValue(dialog, 1);
         try { dialog.ShowDialog(); }

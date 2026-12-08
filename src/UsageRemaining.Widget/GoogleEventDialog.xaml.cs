@@ -22,6 +22,7 @@ public partial class GoogleEventDialog : Window
     private GoogleCalendarEvent current;
     private readonly Func<GoogleEventDialogRequest, CancellationToken, Task> apply;
     private readonly Func<CancellationToken, Task<GoogleCalendarEvent>>? loadSeries;
+    private readonly Func<DateOnly, DateOnly, CancellationToken, Task<IReadOnlySet<DateOnly>>>? loadHolidays;
     private readonly CancellationTokenSource lifetime = new();
     private bool initialized;
     private bool busy;
@@ -34,11 +35,13 @@ public partial class GoogleEventDialog : Window
 
     public GoogleEventDialog(IReadOnlyList<GoogleCalendarInfo> calendars, GoogleCalendarEvent? existing, DateOnly date,
         Func<GoogleEventDialogRequest, CancellationToken, Task> apply,
-        Func<CancellationToken, Task<GoogleCalendarEvent>>? loadSeries = null)
+        Func<CancellationToken, Task<GoogleCalendarEvent>>? loadSeries = null,
+        Func<DateOnly, DateOnly, CancellationToken, Task<IReadOnlySet<DateOnly>>>? loadHolidays = null)
     {
         this.original = existing;
         this.apply = apply;
         this.loadSeries = loadSeries;
+        this.loadHolidays = loadHolidays;
         current = existing ?? new GoogleCalendarEvent { StartDate = date, EndDate = date.AddDays(1), AllDay = true, CanWrite = true };
         InitializeComponent();
         ConnectTimePicker(StartTimeInput);
@@ -229,28 +232,6 @@ public partial class GoogleEventDialog : Window
             {
                 if (!restoringDateTexts.Contains(picker)) invalidDateTexts.Remove(picker);
             };
-        }
-    }
-
-    private void DatePicker_Opened(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not DatePicker picker) return;
-        // Popup calendars are separate visual trees and keep an opaque surface.
-        if (picker.Template.FindName("PART_Popup", picker) is Popup { Child: System.Windows.Controls.Calendar calendar })
-        {
-            BackgroundOpacity.SetValue(calendar, 1);
-            if (connectedDateCalendars.Add(calendar))
-            {
-                calendar.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, args) =>
-                {
-                    if (args.OriginalSource is not CalendarDayButton { IsBlackedOut: false, DataContext: DateTime selectedDate }) return;
-                    // Choosing the already-selected day is still an explicit correction of invalid text.
-                    invalidDateTexts.Remove(picker);
-                    restoringDateTexts.Remove(picker);
-                    picker.SelectedDate = selectedDate;
-                    picker.Text = selectedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-                }), true);
-            }
         }
     }
 
