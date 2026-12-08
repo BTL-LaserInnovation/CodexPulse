@@ -86,6 +86,7 @@ internal static partial class Program
                 var previous = (Button)window.FindName("PreviousPeriodButton");
                 var next = (Button)window.FindName("NextPeriodButton");
                 Check(days.Children.Count == 42 && window.Height == 558, "calendar initially shows complete month at existing expanded height");
+                CheckCalendarDayGestures(window, google);
                 toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 window.UpdateLayout();
                 Check(state.IsCalendarCollapsed && !state.IsCollapsed && days.Rows == 1 && days.Children.Count == 7,

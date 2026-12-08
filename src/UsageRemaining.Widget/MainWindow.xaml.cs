@@ -26,6 +26,8 @@ public partial class MainWindow : Window
     private UsageSnapshot? snapshot;
     private DateTime month = new(LocalTime.Convert(DateTimeOffset.UtcNow).Year, LocalTime.Convert(DateTimeOffset.UtcNow).Month, 1);
     private DateTime selectedDate = LocalTime.Convert(DateTimeOffset.UtcNow).Date;
+    private Button? pressedCalendarDay;
+    private (DateTime Date, Rect Bounds)? lastCalendarDayClick;
     private DateTime visibleWeek = LocalTime.Convert(DateTimeOffset.UtcNow).Date;
     private DateTime displayedToday = LocalTime.Convert(DateTimeOffset.UtcNow).Date;
     private TimeZoneInfo displayZone = TimeZoneInfo.Local;
@@ -366,10 +368,38 @@ public partial class MainWindow : Window
     }
 
 
+    protected override void OnPreviewMouseDown(MouseButtonEventArgs e)
+    {
+        base.OnPreviewMouseDown(e);
+        var previous = lastCalendarDayClick;
+        lastCalendarDayClick = null;
+        pressedCalendarDay = null;
+        if (!ready || e.ChangedButton != MouseButton.Left || e.OriginalSource is not Visual source) return;
+        var overDays = DaysPanel.IsAncestorOf(source);
+        if (!overDays && !GoogleCalendarOverlay.IsAncestorOf(source)) return;
+
+        // Selecting a spillover date redraws the month and can put an event icon under the pointer.
+        if (e.ClickCount == 2 && previous is { } first && first.Date == selectedDate &&
+            first.Bounds.Contains(e.GetPosition(DaysPanel)))
+        {
+            e.Handled = true;
+            OpenGoogleEvent(null);
+        }
+        else if (e.ClickCount == 1 && overDays)
+        {
+            pressedCalendarDay = DaysPanel.Children.OfType<Button>()
+                .FirstOrDefault(button => button == source || button.IsAncestorOf(source));
+        }
+    }
+
     private void CalendarDay_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: DateTime date })
+        if (sender is Button { Tag: DateTime date } button)
         {
+            lastCalendarDayClick = button == pressedCalendarDay
+                ? (date, new Rect(button.TranslatePoint(new Point(), DaysPanel), button.RenderSize))
+                : null;
+            pressedCalendarDay = null;
             var previousRange = VisibleCalendarRange;
             selectedDate = date;
             selectedGoogleEvent = null;
