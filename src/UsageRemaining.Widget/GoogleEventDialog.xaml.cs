@@ -16,6 +16,8 @@ public sealed record GoogleEventDialogRequest(GoogleEventDialogAction Action, Go
 
 public partial class GoogleEventDialog : Window
 {
+    private static readonly string[] TimeSlots = Enumerable.Range(0, 48)
+        .Select(index => TimeOnly.MinValue.AddMinutes(30 * index).ToString("HH:mm", CultureInfo.InvariantCulture)).ToArray();
     private readonly GoogleCalendarEvent? original;
     private GoogleCalendarEvent current;
     private readonly Func<GoogleEventDialogRequest, CancellationToken, Task> apply;
@@ -39,6 +41,8 @@ public partial class GoogleEventDialog : Window
         this.loadSeries = loadSeries;
         current = existing ?? new GoogleCalendarEvent { StartDate = date, EndDate = date.AddDays(1), AllDay = true, CanWrite = true };
         InitializeComponent();
+        ConnectTimePicker(StartTimeInput);
+        ConnectTimePicker(EndTimeInput);
         BackgroundOpacity.SetValue(this, 1);
         if (existing is null)
         {
@@ -80,8 +84,8 @@ public partial class GoogleEventDialog : Window
         StartDateInput.SelectedDate = (current.AllDay ? current.StartDate ?? DateOnly.FromDateTime(start.DateTime) : DateOnly.FromDateTime(start.DateTime)).ToDateTime(TimeOnly.MinValue);
         EndDateInput.SelectedDate = (current.AllDay ? (current.EndDate ?? current.StartDate?.AddDays(1) ?? DateOnly.FromDateTime(end.DateTime)).AddDays(-1) : DateOnly.FromDateTime(end.DateTime)).ToDateTime(TimeOnly.MinValue);
         invalidDateTexts.Clear();
-        StartTimeInput.Text = start.ToString("HH:mm", CultureInfo.InvariantCulture);
-        EndTimeInput.Text = end.ToString("HH:mm", CultureInfo.InvariantCulture);
+        StartTimeInput.Text = current.Start.HasValue ? start.ToString("HH:mm", CultureInfo.InvariantCulture) : "12:00";
+        EndTimeInput.Text = current.End.HasValue ? end.ToString("HH:mm", CultureInfo.InvariantCulture) : "12:30";
         RepeatInput.SelectedIndex = current.Recurrence.Length == 0 ? 0 : 4;
         ReminderInput.SelectedIndex = original is null ? 0 : 3;
         ReminderMinutesInput.Text = (current.ReminderMinutes ?? 10).ToString(CultureInfo.InvariantCulture);
@@ -122,6 +126,99 @@ public partial class GoogleEventDialog : Window
     }
 
     private void AllDay_Changed(object sender, RoutedEventArgs e) => UpdateTimeFields();
+
+    private void ConnectTimePicker(ComboBox picker)
+    {
+        picker.ItemsSource = TimeSlots;
+        string? draft = null;
+        string? selectionText = null;
+        picker.DropDownOpened += (_, _) =>
+        {
+            var text = picker.Text;
+            if (TimeOnly.TryParseExact(text.Trim(), "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+            {
+                // WPF opens and scrolls to SelectedIndex. Keep the exact editable minute.
+                picker.SelectedIndex = Math.Min((time.Hour * 60 + time.Minute + 15) / 30, TimeSlots.Length - 1);
+                picker.Text = text;
+            }
+            draft = text;
+        };
+        picker.DropDownClosed += (_, _) =>
+        {
+            if (draft is not null) picker.Text = draft;
+            draft = null;
+            selectionText = null;
+        };
+        picker.SelectionChanged += (_, _) =>
+        {
+            if (picker.SelectedItem is not string slot) return;
+            if (picker.IsDropDownOpen) selectionText = slot != picker.Text ? slot : null;
+            else if (initialized) CommitTimeSlot(picker, slot);
+        };
+        picker.AddHandler(TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, e) =>
+        {
+            // WPF copies a browsed slot to the editor after SelectionChanged. A separate edit is manual.
+            if (draft is not null && picker.IsDropDownOpen && e.OriginalSource is TextBox editor && editor.Text != selectionText)
+            {
+                draft = editor.Text;
+                picker.IsDropDownOpen = false;
+            }
+            selectionText = null;
+        }));
+        picker.PreviewMouseUp += (_, e) =>
+        {
+            if (!picker.IsDropDownOpen || e.ChangedButton != MouseButton.Left || e.OriginalSource is not DependencyObject source ||
+                ItemsControl.ContainerFromElement(picker, source) is not ComboBoxItem { Content: string slot }) return;
+            draft = null;
+            CommitTimeSlot(picker, slot);
+        };
+        // Editable ComboBoxes select while browsing with arrows, before Enter accepts or Escape cancels.
+        PreviewKeyDown += (_, e) =>
+        {
+            if (!picker.IsDropDownOpen) return;
+            var key = e.Key == Key.System ? e.SystemKey : e.Key;
+            if (key == Key.Enter)
+            {
+                var highlighted = TimeSlots.FirstOrDefault(slot =>
+                    picker.ItemContainerGenerator.ContainerFromItem(slot) is ComboBoxItem { IsHighlighted: true }) ?? picker.SelectedItem as string;
+                if (highlighted is not null)
+                {
+                    draft = null;
+                    CommitTimeSlot(picker, highlighted);
+                }
+            }
+            else if (key == Key.F4 || (key is Key.Up or Key.Down && Keyboard.Modifiers.HasFlag(ModifierKeys.Alt)))
+            {
+                picker.IsDropDownOpen = false;
+                e.Handled = true;
+            }
+        };
+    }
+
+    private void CommitTimeSlot(ComboBox picker, string slot)
+    {
+        picker.Text = slot;
+        if (AllDayInput.IsChecked == true || !TryReadDate(StartDateInput, out var startDate) ||
+            !TryReadDate(EndDateInput, out var endDate)) return;
+        var fromStart = picker == StartTimeInput;
+        try
+        {
+            var start = ReadInstant(startDate, StartTimeInput.Text, current.Start);
+            var end = ReadInstant(endDate, EndTimeInput.Text, current.End);
+            if (end > start) return;
+            var adjusted = LocalTime.Convert(fromStart ? start.AddMinutes(30) : end.AddMinutes(-30));
+            var date = DateOnly.FromDateTime(adjusted.DateTime);
+            var text = adjusted.ToString("HH:mm", CultureInfo.InvariantCulture);
+            // A repeated DST hour may be impossible to represent with these local date/time fields.
+            var instant = ReadInstant(date, text, fromStart ? current.End : current.Start);
+            if (fromStart ? instant <= start : instant >= end) return;
+            var otherDate = fromStart ? EndDateInput : StartDateInput;
+            if (date != (fromStart ? endDate : startDate)) otherDate.SelectedDate = date.ToDateTime(TimeOnly.MinValue);
+            (fromStart ? EndTimeInput : StartTimeInput).Text = text;
+        }
+        catch (InvalidOperationException exception) { StatusText.Text = exception.Message; }
+        catch (ArgumentException) { StatusText.Text = "조정할 수 있는 날짜 범위를 벗어났습니다."; }
+    }
 
     private void ConnectDateEditor(DatePicker picker)
     {
@@ -182,16 +279,18 @@ public partial class GoogleEventDialog : Window
         }));
     }
 
-    private DateOnly ReadDate(DatePicker picker)
+    private bool TryReadDate(DatePicker picker, out DateOnly date)
     {
         var text = invalidDateTexts.TryGetValue(picker, out var invalidText) ? invalidText
             : picker.Template.FindName("PART_TextBox", picker) is DatePickerTextBox editor ? editor.Text : picker.Text;
-        if (!DateOnly.TryParseExact(text.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
-        {
-            picker.Focus();
-            throw new InvalidOperationException("날짜를 yyyy-MM-dd 형식으로 입력하거나 달력에서 선택하세요.");
-        }
-        return date;
+        return DateOnly.TryParseExact(text.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
+    }
+
+    private DateOnly ReadDate(DatePicker picker)
+    {
+        if (TryReadDate(picker, out var date)) return date;
+        picker.Focus();
+        throw new InvalidOperationException("날짜를 yyyy-MM-dd 형식으로 입력하거나 달력에서 선택하세요.");
     }
     private void Reminder_Changed(object sender, SelectionChangedEventArgs e)
     {

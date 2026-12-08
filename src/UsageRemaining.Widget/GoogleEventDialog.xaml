@@ -120,11 +120,30 @@
             <Setter Property="Foreground" Value="{StaticResource TextBrush}" /><Setter Property="FontSize" Value="11" />
             <Setter Property="MinHeight" Value="29" /><Setter Property="BorderBrush" Value="#59668D" />
             <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox"><Grid>
-                <Border CornerRadius="6" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Background="{services:BackgroundBrush Brush=#202B50}" />
-                <ContentPresenter Margin="8,5,24,5" VerticalAlignment="Center" IsHitTestVisible="False" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" />
+                <Border x:Name="FieldSurface" CornerRadius="6" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Background="{services:BackgroundBrush Brush=#202B50}" />
+                <ContentPresenter x:Name="SelectionContent" Margin="8,5,24,5" VerticalAlignment="Center" IsHitTestVisible="False" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" />
                 <ToggleButton Focusable="False" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"><ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Grid Background="Transparent"><Path Data="M 0,0 L 4,4 8,0" Stroke="#B3BFDF" StrokeThickness="1.2" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,9,0" /></Grid></ControlTemplate></ToggleButton.Template></ToggleButton>
-                <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False"><Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="220" services:BackgroundOpacity.Value="{Binding Path=(services:BackgroundOpacity.Value), RelativeSource={RelativeSource TemplatedParent}}" Background="{services:BackgroundBrush Brush=#202B50}" BorderBrush="#59668D" BorderThickness="1" CornerRadius="6"><ScrollViewer CanContentScroll="True"><ItemsPresenter /></ScrollViewer></Border></Popup>
-            </Grid></ControlTemplate></Setter.Value></Setter>
+                <TextBox x:Name="PART_EditableTextBox" Visibility="Collapsed" Margin="2,2,23,2" Padding="6,0,0,0"
+                         Foreground="{TemplateBinding Foreground}" FontSize="{TemplateBinding FontSize}" IsReadOnly="{TemplateBinding IsReadOnly}"
+                         AutomationProperties.Name="{Binding Path=(AutomationProperties.Name), RelativeSource={RelativeSource TemplatedParent}}">
+                    <TextBox.Template><ControlTemplate TargetType="TextBox"><Border Background="Transparent"><ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" /></Border></ControlTemplate></TextBox.Template>
+                </TextBox>
+                <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False"><Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="220" services:BackgroundOpacity.Value="{Binding Path=(services:BackgroundOpacity.Value), RelativeSource={RelativeSource TemplatedParent}}" Background="{services:BackgroundBrush Brush=#202B50}" BorderBrush="#59668D" BorderThickness="1" CornerRadius="6"><ScrollViewer x:Name="ListScroll" CanContentScroll="True"><ItemsPresenter /></ScrollViewer></Border></Popup>
+            </Grid>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsEditable" Value="True">
+                    <Setter TargetName="SelectionContent" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="ListScroll" Property="VerticalScrollBarVisibility" Value="Auto" />
+                </Trigger>
+                <MultiTrigger><MultiTrigger.Conditions><Condition Property="IsEditable" Value="True" /><Condition Property="IsKeyboardFocusWithin" Value="True" /></MultiTrigger.Conditions><Setter TargetName="FieldSurface" Property="BorderBrush" Value="{StaticResource MintBrush}" /></MultiTrigger>
+            </ControlTemplate.Triggers>
+            </ControlTemplate></Setter.Value></Setter>
+        </Style>
+        <Style x:Key="TimeInput" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="IsEditable" Value="True" /><Setter Property="IsTextSearchEnabled" Value="False" />
+            <Setter Property="IsTabStop" Value="False" />
+            <Setter Property="ItemsPanel"><Setter.Value><ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate></Setter.Value></Setter>
         </Style>
         <Style TargetType="Expander">
             <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
@@ -170,8 +189,8 @@
                     <TextBlock Text="제목" Margin="0,0,0,4" /><TextBox x:Name="TitleInput" MaxLength="1024" AutomationProperties.Name="일정 제목" />
                     <TextBlock Text="캘린더" Margin="0,10,0,4" /><ComboBox x:Name="CalendarInput" AutomationProperties.Name="일정 캘린더"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Summary}" Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
                     <Grid Margin="0,11,0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions><TextBlock Text="시작 / 종료" /><CheckBox x:Name="AllDayInput" Grid.Column="1" Content="종일" Checked="AllDay_Changed" Unchecked="AllDay_Changed" /></Grid>
-                    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="8" /><ColumnDefinition Width="76" /></Grid.ColumnDefinitions><DatePicker x:Name="StartDateInput" ToolTip="시작 날짜 · 달력 선택 또는 yyyy-MM-dd 입력" AutomationProperties.Name="시작 날짜 yyyy-MM-dd" CalendarOpened="DatePicker_Opened" DateValidationError="DatePicker_ValidationError" SelectedDateChanged="DatePicker_SelectedDateChanged" /><TextBox x:Name="StartTimeInput" Grid.Column="2" ToolTip="시작 시간 · HH:mm" AutomationProperties.Name="시작 시간 HH:mm" /></Grid>
-                    <Grid Margin="0,6,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="8" /><ColumnDefinition Width="76" /></Grid.ColumnDefinitions><DatePicker x:Name="EndDateInput" ToolTip="종료 날짜 · 달력 선택 또는 yyyy-MM-dd 입력 · 종일 일정은 마지막 날" AutomationProperties.Name="종료 날짜 yyyy-MM-dd" CalendarOpened="DatePicker_Opened" DateValidationError="DatePicker_ValidationError" SelectedDateChanged="DatePicker_SelectedDateChanged" /><TextBox x:Name="EndTimeInput" Grid.Column="2" ToolTip="종료 시간 · HH:mm" AutomationProperties.Name="종료 시간 HH:mm" /></Grid>
+                    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="8" /><ColumnDefinition Width="76" /></Grid.ColumnDefinitions><DatePicker x:Name="StartDateInput" ToolTip="시작 날짜 · 달력 선택 또는 yyyy-MM-dd 입력" AutomationProperties.Name="시작 날짜 yyyy-MM-dd" CalendarOpened="DatePicker_Opened" DateValidationError="DatePicker_ValidationError" SelectedDateChanged="DatePicker_SelectedDateChanged" /><ComboBox x:Name="StartTimeInput" Style="{StaticResource TimeInput}" Grid.Column="2" ToolTip="시작 시간 · HH:mm 입력 또는 목록에서 선택" AutomationProperties.Name="시작 시간 HH:mm" /></Grid>
+                    <Grid Margin="0,6,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="8" /><ColumnDefinition Width="76" /></Grid.ColumnDefinitions><DatePicker x:Name="EndDateInput" ToolTip="종료 날짜 · 달력 선택 또는 yyyy-MM-dd 입력 · 종일 일정은 마지막 날" AutomationProperties.Name="종료 날짜 yyyy-MM-dd" CalendarOpened="DatePicker_Opened" DateValidationError="DatePicker_ValidationError" SelectedDateChanged="DatePicker_SelectedDateChanged" /><ComboBox x:Name="EndTimeInput" Style="{StaticResource TimeInput}" Grid.Column="2" ToolTip="종료 시간 · HH:mm 입력 또는 목록에서 선택" AutomationProperties.Name="종료 시간 HH:mm" /></Grid>
                     <TextBlock x:Name="DateHintText" Text="날짜 yyyy-MM-dd · 시간 HH:mm" FontSize="9" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" />
                     <StackPanel x:Name="ScopePanel" Visibility="Collapsed"><TextBlock Text="변경 범위" Margin="0,10,0,4" /><ComboBox x:Name="ScopeInput" SelectedIndex="0" SelectionChanged="Scope_Changed"><ComboBoxItem Content="이 일정만" /><ComboBoxItem Content="반복 일정 전체" /></ComboBox><TextBlock Text="전체 변경은 반복의 시작 날짜를 유지합니다." FontSize="9" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0" /></StackPanel>
                     <TextBlock Text="반복" Margin="0,10,0,4" /><ComboBox x:Name="RepeatInput" SelectedIndex="0"><ComboBoxItem Content="반복 안 함" /><ComboBoxItem Content="매일" /><ComboBoxItem Content="매주" /><ComboBoxItem Content="매월" /><ComboBoxItem Content="기존 반복 유지" /></ComboBox>

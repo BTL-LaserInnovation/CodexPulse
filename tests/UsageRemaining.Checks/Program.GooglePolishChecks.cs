@@ -97,6 +97,11 @@ internal static partial class Program
         Check(start.SelectedDate == new DateTime(2026, 11, 9) && end.SelectedDate == new DateTime(2026, 11, 11) &&
             startText.Text == "2026-11-09" && endText.Text == "2026-11-11" && startText.IsVisible && endText.IsVisible,
             "Google DatePicker fields display editable ISO dates and inclusive all-day end");
+        var allDay = (CheckBox)dialog.FindName("AllDayInput");
+        allDay.IsChecked = false;
+        Check(((ComboBox)dialog.FindName("StartTimeInput")).Text == "12:00" && ((ComboBox)dialog.FindName("EndTimeInput")).Text == "12:30",
+            "existing all-day events initially offer noon to twelve-thirty when converted to timed events");
+        allDay.IsChecked = true;
         var open = (Button)start.Template.FindName("PART_Button", start);
         ((Slider)owner.FindName("OpacitySlider")).Value = .55;
         CheckOpaqueGoogleWindow(owner, dialog, "event editor at translucent main");
@@ -199,7 +204,7 @@ internal static partial class Program
         dialog.Show();
         await dialog.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         Check(((DatePicker)dialog.FindName("StartDateInput")).ActualWidth > 150 &&
-            ((TextBox)dialog.FindName("StartTimeInput")).ActualWidth >= 75 && ((TextBox)dialog.FindName("StartTimeInput")).IsVisible,
+            dialog.FindName("StartTimeInput") is ComboBox { ActualWidth: >= 75, IsVisible: true, IsEditable: true },
             "Google timed DatePicker and HH:mm field both fit the real editor layout");
         ((TextBox)dialog.FindName("TitleInput")).Text = "Timed title changed";
         ((Button)dialog.FindName("SaveButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

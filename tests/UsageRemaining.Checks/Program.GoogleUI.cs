@@ -74,6 +74,7 @@ internal static partial class Program
                 await GoogleOpaqueDialogChecks(window, google);
                 await GoogleEditorChecks(window, google.State.Calendars);
                 await GoogleDatePickerChecks(window, google.State.Calendars);
+                await GoogleTimePickerChecks(window, google.State.Calendars);
                 google.SelectionFailure = new IOException("Fixture calendar selection failure");
                 var account = new GoogleAccountDialog(google, _ => throw new InvalidOperationException("Fixture must not open a browser")) { Owner = window };
                 account.Show();
