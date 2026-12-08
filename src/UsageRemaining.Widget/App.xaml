@@ -1,6 +1,7 @@
 <Application x:Class="UsageRemaining.Widget.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sys="clr-namespace:System;assembly=mscorlib"
              xmlns:services="clr-namespace:UsageRemaining.Widget.Services"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
@@ -13,6 +14,7 @@
         <SolidColorBrush x:Key="VioletBrush" Color="#B5A1FF" />
         <SolidColorBrush x:Key="CoralBrush" Color="#FF9DAD" />
         <SolidColorBrush x:Key="SkyBrush" Color="#86C9FF" />
+        <sys:Double x:Key="AdjacentMonthDateOpacity">0.4</sys:Double>
 
         <Style TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource TextBrush}" />

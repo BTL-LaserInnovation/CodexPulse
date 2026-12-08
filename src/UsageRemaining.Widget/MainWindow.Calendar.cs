@@ -57,6 +57,7 @@ public partial class MainWindow
         DaysPanel.Children.Clear();
         var first = range.Start;
         var today = LocalTime.Convert(DateTimeOffset.UtcNow).Date;
+        var adjacentMonthDateOpacity = (double)FindResource("AdjacentMonthDateOpacity");
         for (var i = 0; i < range.DayCount; i++)
         {
             var day = first.AddDays(i);
@@ -76,7 +77,7 @@ public partial class MainWindow
                 VerticalAlignment = VerticalAlignment.Center,
                 Foreground = Theme(isPublicHoliday || day.DayOfWeek == DayOfWeek.Sunday ? "CoralBrush"
                     : !state.IsCalendarCollapsed && day.Month != month.Month ? "MutedBrush" : "TextBrush"),
-                Opacity = state.IsCalendarCollapsed || day.Month == month.Month ? 1 : .4
+                Opacity = state.IsCalendarCollapsed || day.Month == month.Month ? 1 : adjacentMonthDateOpacity
             };
             content.Children.Add(number);
             var markers = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };

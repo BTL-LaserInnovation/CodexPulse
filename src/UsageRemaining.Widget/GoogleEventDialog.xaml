@@ -41,7 +41,7 @@
                 <ControlTemplate.Triggers>
                     <Trigger Property="IsInactive" Value="True">
                         <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
-                        <Setter TargetName="DayNumber" Property="Opacity" Value="0.8" />
+                        <Setter TargetName="DayNumber" Property="Opacity" Value="{StaticResource AdjacentMonthDateOpacity}" />
                     </Trigger>
                     <DataTrigger Value="True">
                         <DataTrigger.Binding>
